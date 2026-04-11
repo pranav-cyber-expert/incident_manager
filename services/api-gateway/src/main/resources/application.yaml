@@ -1,0 +1,36 @@
+server:
+  port: 8090
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} correlationId=%X{correlationId:-NA} - %msg%n"
+
+gateway:
+  security:
+    jwt-secret: ${GATEWAY_JWT_SECRET:aW1zLWRldmVsb3BtZW50LWp3dC1zaWduaW5nLXNlY3JldC1tdXN0LWJlLTMyLXBsdXMtYnl0ZXM=}
+    internal-service-token: ${GATEWAY_INTERNAL_SERVICE_TOKEN:ims-local-internal-token-change-me}
+  http:
+    connect-timeout-ms: ${GATEWAY_CONNECT_TIMEOUT_MS:2000}
+    read-timeout-ms: ${GATEWAY_READ_TIMEOUT_MS:5000}
+  rate-limit:
+    enabled: ${GATEWAY_RATE_LIMIT_ENABLED:true}
+    requests-per-minute: ${GATEWAY_RATE_LIMIT_REQUESTS_PER_MINUTE:120}
+  circuit-breaker:
+    failure-threshold: ${GATEWAY_CIRCUIT_BREAKER_FAILURE_THRESHOLD:3}
+    open-duration-ms: ${GATEWAY_CIRCUIT_BREAKER_OPEN_DURATION_MS:30000}
+  services:
+    incident-manager-base-url: ${INCIDENT_MANAGER_BASE_URL:http://localhost:8080}
+    reporting-base-url: ${REPORTING_SERVICE_BASE_URL:http://localhost:8082}
+    notification-base-url: ${NOTIFICATION_SERVICE_BASE_URL:http://localhost:8081}
+    sla-base-url: ${SLA_SERVICE_BASE_URL:http://localhost:8083}

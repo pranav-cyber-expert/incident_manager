@@ -1,0 +1,184 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: ims-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: incident_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - ims-postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init-multiple-databases.sql:/docker-entrypoint-initdb.d/init-multiple-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d incident_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  kafka:
+    image: apache/kafka:3.7.2
+    container_name: ims-kafka
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:39092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    ports:
+      - "39092:29092"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  incident-manager:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ims-incident-manager
+    environment:
+      IMS_DB_URL: jdbc:postgresql://postgres:5432/incident_db
+      IMS_DB_USERNAME: postgres
+      IMS_DB_PASSWORD: postgres
+      IMS_SHOW_SQL: "false"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      NOTIFICATION_SERVICE_BASE_URL: http://notification-service:8081
+      REPORTING_SERVICE_BASE_URL: http://reporting-service:8082
+      SLA_SERVICE_BASE_URL: http://sla-service:8083
+      IMS_JWT_SECRET: aW1zLWRldmVsb3BtZW50LWp3dC1zaWduaW5nLXNlY3JldC1tdXN0LWJlLTMyLXBsdXMtYnl0ZXM=
+    ports:
+      - "18080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: services/api-gateway/Dockerfile
+    container_name: ims-api-gateway
+    environment:
+      INCIDENT_MANAGER_BASE_URL: http://incident-manager:8080
+      NOTIFICATION_SERVICE_BASE_URL: http://notification-service:8081
+      REPORTING_SERVICE_BASE_URL: http://reporting-service:8082
+      SLA_SERVICE_BASE_URL: http://sla-service:8083
+      GATEWAY_CONNECT_TIMEOUT_MS: "2000"
+      GATEWAY_READ_TIMEOUT_MS: "5000"
+      GATEWAY_RATE_LIMIT_ENABLED: "true"
+      GATEWAY_RATE_LIMIT_REQUESTS_PER_MINUTE: "120"
+      GATEWAY_CIRCUIT_BREAKER_FAILURE_THRESHOLD: "3"
+      GATEWAY_CIRCUIT_BREAKER_OPEN_DURATION_MS: "30000"
+      GATEWAY_JWT_SECRET: aW1zLWRldmVsb3BtZW50LWp3dC1zaWduaW5nLXNlY3JldC1tdXN0LWJlLTMyLXBsdXMtYnl0ZXM=
+      GATEWAY_INTERNAL_SERVICE_TOKEN: ims-local-internal-token-change-me
+    ports:
+      - "18090:8090"
+    depends_on:
+      incident-manager:
+        condition: service_started
+      notification-service:
+        condition: service_started
+      reporting-service:
+        condition: service_started
+      sla-service:
+        condition: service_started
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: services/notification-service/Dockerfile
+    container_name: ims-notification-service
+    environment:
+      NOTIFICATION_DB_URL: jdbc:postgresql://postgres:5432/notification_db
+      NOTIFICATION_DB_USERNAME: postgres
+      NOTIFICATION_DB_PASSWORD: postgres
+      NOTIFICATION_SHOW_SQL: "false"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      SLA_EVENTS_TOPIC: sla-events
+      NOTIFICATION_EMAIL_ENABLED: "false"
+      NOTIFICATION_WEBHOOK_ENABLED: "false"
+      INTERNAL_SERVICE_TOKEN: ims-local-internal-token-change-me
+    ports:
+      - "18081:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  reporting-service:
+    build:
+      context: .
+      dockerfile: services/reporting-service/Dockerfile
+    container_name: ims-reporting-service
+    environment:
+      REPORTING_DB_URL: jdbc:postgresql://postgres:5432/reporting_db
+      REPORTING_DB_USERNAME: postgres
+      REPORTING_DB_PASSWORD: postgres
+      REPORTING_SHOW_SQL: "false"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      INTERNAL_SERVICE_TOKEN: ims-local-internal-token-change-me
+    ports:
+      - "18082:8082"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  sla-service:
+    build:
+      context: .
+      dockerfile: services/sla-service/Dockerfile
+    container_name: ims-sla-service
+    environment:
+      SLA_DB_URL: jdbc:postgresql://postgres:5432/sla_db
+      SLA_DB_USERNAME: postgres
+      SLA_DB_PASSWORD: postgres
+      SLA_SHOW_SQL: "false"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      SLA_EVENTS_TOPIC: sla-events
+      INTERNAL_SERVICE_TOKEN: ims-local-internal-token-change-me
+    ports:
+      - "18083:8083"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: ims-prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "19090:9090"
+    depends_on:
+      incident-manager:
+        condition: service_started
+      api-gateway:
+        condition: service_started
+      notification-service:
+        condition: service_started
+      reporting-service:
+        condition: service_started
+      sla-service:
+        condition: service_started
+
+volumes:
+  ims-postgres-data:

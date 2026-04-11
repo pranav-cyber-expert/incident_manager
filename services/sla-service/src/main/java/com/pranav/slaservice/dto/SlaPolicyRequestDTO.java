@@ -1,0 +1,21 @@
+package com.pranav.slaservice.dto;
+
+public class SlaPolicyRequestDTO {
+
+    private String severity;
+    private Integer targetMinutes;
+    private Integer warningThresholdPercent;
+    private boolean active;
+    private String description;
+
+    public String getSeverity() { return severity; }
+    public void setSeverity(String severity) { this.severity = severity; }
+    public Integer getTargetMinutes() { return targetMinutes; }
+    public void setTargetMinutes(Integer targetMinutes) { this.targetMinutes = targetMinutes; }
+    public Integer getWarningThresholdPercent() { return warningThresholdPercent; }
+    public void setWarningThresholdPercent(Integer warningThresholdPercent) { this.warningThresholdPercent = warningThresholdPercent; }
+    public boolean isActive() { return active; }
+    public void setActive(boolean active) { this.active = active; }
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+}

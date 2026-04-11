@@ -1,0 +1,6 @@
+target/
+services/*/target/
+.git/
+.idea/
+.codex/
+*.log

@@ -1,0 +1,86 @@
+package com.pranav.reportingservice.dto;
+
+import java.time.LocalDateTime;
+
+public class IncidentEventPayloadDTO {
+
+    private String schemaVersion;
+    private String producer;
+    private String eventId;
+    private String correlationId;
+    private String aggregateType;
+    private String eventType;
+    private Long caseId;
+    private String title;
+    private String severity;
+    private String status;
+    private String slaStatus;
+    private Integer slaTargetMinutes;
+    private LocalDateTime slaDueAt;
+    private LocalDateTime slaPausedAt;
+    private Long totalPausedMinutes;
+    private String slaPauseReason;
+    private boolean majorIncident;
+    private Long assignmentGroupId;
+    private String assignmentGroupName;
+    private Long assigneeId;
+    private String assigneeEmail;
+    private LocalDateTime createdAt;
+    private LocalDateTime acknowledgedAt;
+    private LocalDateTime resolvedAt;
+    private LocalDateTime closedAt;
+    private LocalDateTime occurredAt;
+
+    public String getSchemaVersion() { return schemaVersion; }
+    public void setSchemaVersion(String schemaVersion) { this.schemaVersion = schemaVersion; }
+    public String getProducer() { return producer; }
+    public void setProducer(String producer) { this.producer = producer; }
+    public String getEventId() { return eventId; }
+    public void setEventId(String eventId) { this.eventId = eventId; }
+    public String getCorrelationId() { return correlationId; }
+    public void setCorrelationId(String correlationId) { this.correlationId = correlationId; }
+    public String getAggregateType() { return aggregateType; }
+    public void setAggregateType(String aggregateType) { this.aggregateType = aggregateType; }
+    public String getEventType() { return eventType; }
+    public void setEventType(String eventType) { this.eventType = eventType; }
+    public Long getCaseId() { return caseId; }
+    public void setCaseId(Long caseId) { this.caseId = caseId; }
+    public String getTitle() { return title; }
+    public void setTitle(String title) { this.title = title; }
+    public String getSeverity() { return severity; }
+    public void setSeverity(String severity) { this.severity = severity; }
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
+    public String getSlaStatus() { return slaStatus; }
+    public void setSlaStatus(String slaStatus) { this.slaStatus = slaStatus; }
+    public Integer getSlaTargetMinutes() { return slaTargetMinutes; }
+    public void setSlaTargetMinutes(Integer slaTargetMinutes) { this.slaTargetMinutes = slaTargetMinutes; }
+    public LocalDateTime getSlaDueAt() { return slaDueAt; }
+    public void setSlaDueAt(LocalDateTime slaDueAt) { this.slaDueAt = slaDueAt; }
+    public LocalDateTime getSlaPausedAt() { return slaPausedAt; }
+    public void setSlaPausedAt(LocalDateTime slaPausedAt) { this.slaPausedAt = slaPausedAt; }
+    public Long getTotalPausedMinutes() { return totalPausedMinutes; }
+    public void setTotalPausedMinutes(Long totalPausedMinutes) { this.totalPausedMinutes = totalPausedMinutes; }
+    public String getSlaPauseReason() { return slaPauseReason; }
+    public void setSlaPauseReason(String slaPauseReason) { this.slaPauseReason = slaPauseReason; }
+    public boolean isMajorIncident() { return majorIncident; }
+    public void setMajorIncident(boolean majorIncident) { this.majorIncident = majorIncident; }
+    public Long getAssignmentGroupId() { return assignmentGroupId; }
+    public void setAssignmentGroupId(Long assignmentGroupId) { this.assignmentGroupId = assignmentGroupId; }
+    public String getAssignmentGroupName() { return assignmentGroupName; }
+    public void setAssignmentGroupName(String assignmentGroupName) { this.assignmentGroupName = assignmentGroupName; }
+    public Long getAssigneeId() { return assigneeId; }
+    public void setAssigneeId(Long assigneeId) { this.assigneeId = assigneeId; }
+    public String getAssigneeEmail() { return assigneeEmail; }
+    public void setAssigneeEmail(String assigneeEmail) { this.assigneeEmail = assigneeEmail; }
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+    public LocalDateTime getAcknowledgedAt() { return acknowledgedAt; }
+    public void setAcknowledgedAt(LocalDateTime acknowledgedAt) { this.acknowledgedAt = acknowledgedAt; }
+    public LocalDateTime getResolvedAt() { return resolvedAt; }
+    public void setResolvedAt(LocalDateTime resolvedAt) { this.resolvedAt = resolvedAt; }
+    public LocalDateTime getClosedAt() { return closedAt; }
+    public void setClosedAt(LocalDateTime closedAt) { this.closedAt = closedAt; }
+    public LocalDateTime getOccurredAt() { return occurredAt; }
+    public void setOccurredAt(LocalDateTime occurredAt) { this.occurredAt = occurredAt; }
+}
