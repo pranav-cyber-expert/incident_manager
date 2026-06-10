@@ -1,16 +1,20 @@
 package com.pranav.slaservice.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.pranav.slaservice.dto.IncidentEventPayloadDTO;
+import com.pranav.slaservice.dto.SlaDeadLetterEventResponseDTO;
 import com.pranav.slaservice.dto.SlaIncidentResponseDTO;
 import com.pranav.slaservice.dto.SlaSeveritySummaryDTO;
 import com.pranav.slaservice.dto.SlaSummaryDTO;
 import com.pranav.slaservice.entity.IncidentSlaProjection;
 import com.pranav.slaservice.entity.ProcessedIncidentEvent;
+import com.pranav.slaservice.entity.SlaDeadLetterEvent;
 import com.pranav.slaservice.entity.SlaPolicyProjection;
 import com.pranav.slaservice.entity.SlaProjectionStatus;
 import com.pranav.slaservice.repository.IncidentSlaProjectionRepository;
 import com.pranav.slaservice.repository.ProcessedIncidentEventRepository;
+import com.pranav.slaservice.repository.SlaDeadLetterEventRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -34,17 +38,20 @@ public class IncidentSlaProjectionService {
 
     private final IncidentSlaProjectionRepository repository;
     private final ProcessedIncidentEventRepository processedIncidentEventRepository;
+    private final SlaDeadLetterEventRepository slaDeadLetterEventRepository;
     private final SlaPolicyProjectionService slaPolicyProjectionService;
     private final SlaOutboxEventService slaOutboxEventService;
     private final ObjectMapper objectMapper;
 
     public IncidentSlaProjectionService(IncidentSlaProjectionRepository repository,
                                         ProcessedIncidentEventRepository processedIncidentEventRepository,
+                                        SlaDeadLetterEventRepository slaDeadLetterEventRepository,
                                         SlaPolicyProjectionService slaPolicyProjectionService,
                                         SlaOutboxEventService slaOutboxEventService,
                                         ObjectMapper objectMapper) {
         this.repository = repository;
         this.processedIncidentEventRepository = processedIncidentEventRepository;
+        this.slaDeadLetterEventRepository = slaDeadLetterEventRepository;
         this.slaPolicyProjectionService = slaPolicyProjectionService;
         this.slaOutboxEventService = slaOutboxEventService;
         this.objectMapper = objectMapper;
@@ -52,7 +59,41 @@ public class IncidentSlaProjectionService {
 
     @Transactional
     public void processRawEvent(String payload) {
+        processRawEvent(payload, true);
+    }
+
+    @Transactional
+    public SlaDeadLetterEventResponseDTO retryDeadLetterEvent(Long id) {
+        SlaDeadLetterEvent deadLetterEvent = slaDeadLetterEventRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("SLA dead letter event not found"));
+
+        deadLetterEvent.setRetryCount(deadLetterEvent.getRetryCount() + 1);
+        deadLetterEvent.setLastRetriedAt(LocalDateTime.now());
+        slaDeadLetterEventRepository.save(deadLetterEvent);
+
+        boolean resolved = processRawEvent(deadLetterEvent.getPayload(), false);
+        if (resolved) {
+            deadLetterEvent.setResolved(true);
+            deadLetterEvent.setErrorMessage("Resolved by manual retry");
+            slaDeadLetterEventRepository.save(deadLetterEvent);
+        }
+
+        return mapDeadLetter(deadLetterEvent);
+    }
+
+    public List<SlaDeadLetterEventResponseDTO> getDeadLetterEvents() {
+        return slaDeadLetterEventRepository.findAllByOrderByFailedAtDesc().stream()
+                .map(this::mapDeadLetter)
+                .toList();
+    }
+
+    private boolean processRawEvent(String payload, boolean createDeadLetterOnFailure) {
         try {
+            JsonNode root = objectMapper.readTree(payload);
+            if (shouldIgnorePayload(root)) {
+                log.info("Skipping non-SLA incident event payload with eventType {}", root.path("eventType").asText("UNKNOWN"));
+                return true;
+            }
             IncidentEventPayloadDTO event = objectMapper.readValue(payload, IncidentEventPayloadDTO.class);
             MDC.put("correlationId", event.getCorrelationId());
             validateSchema(event);
@@ -60,7 +101,7 @@ public class IncidentSlaProjectionService {
 
             if (processedIncidentEventRepository.existsByEventKey(eventKey)) {
                 log.info("Skipping duplicate SLA event {} for case {}", event.getEventType(), event.getCaseId());
-                return;
+                return true;
             }
 
             IncidentSlaProjection projection = repository.findById(event.getCaseId())
@@ -68,7 +109,7 @@ public class IncidentSlaProjectionService {
             if (isStaleEvent(projection, event)) {
                 log.info("Skipping stale SLA event {} for case {}", event.getEventType(), event.getCaseId());
                 persistProcessedEvent(event, eventKey);
-                return;
+                return true;
             }
             SlaProjectionStatus previousStatus = projection.getComputedStatus();
             projection.setCaseId(event.getCaseId());
@@ -85,6 +126,9 @@ public class IncidentSlaProjectionService {
             projection.setAssigneeEmail(event.getAssigneeEmail());
             projection.setCreatedAt(event.getCreatedAt());
             projection.setClosedAt(event.getClosedAt());
+            projection.setDeletedAt(event.getDeletedAt());
+            projection.setDeletedBy(event.getDeletedBy());
+            projection.setDeletionReason(event.getDeletionReason());
             projection.setLastEventType(event.getEventType());
             projection.setLastEventAt(event.getOccurredAt());
             SlaProjectionStatus currentStatus = calculateStatus(projection, LocalDateTime.now());
@@ -93,8 +137,13 @@ public class IncidentSlaProjectionService {
             persistProcessedEvent(event, eventKey);
             slaOutboxEventService.captureStatusChanged(projection, previousStatus, currentStatus);
             log.info("Updated SLA projection for case {} from event {}", event.getCaseId(), event.getEventType());
+            return true;
         } catch (Exception ex) {
-            throw new IllegalStateException("Failed to process incident SLA payload", ex);
+            log.error("Failed to process incident SLA payload", ex);
+            if (createDeadLetterOnFailure) {
+                persistDeadLetter(payload, ex);
+            }
+            return false;
         } finally {
             MDC.remove("correlationId");
         }
@@ -102,7 +151,7 @@ public class IncidentSlaProjectionService {
 
     @Scheduled(fixedDelay = 60000)
     public void refreshComputedStatuses() {
-        List<IncidentSlaProjection> incidents = repository.findAll();
+        List<IncidentSlaProjection> incidents = activeIncidents();
         LocalDateTime now = LocalDateTime.now();
         for (IncidentSlaProjection incident : incidents) {
             SlaProjectionStatus previousStatus = incident.getComputedStatus();
@@ -114,7 +163,7 @@ public class IncidentSlaProjectionService {
     }
 
     public SlaSummaryDTO getSummary() {
-        List<IncidentSlaProjection> incidents = repository.findAll();
+        List<IncidentSlaProjection> incidents = activeIncidents();
         return new SlaSummaryDTO(
                 incidents.size(),
                 incidents.stream().filter(incident -> incident.getComputedStatus() == SlaProjectionStatus.ON_TRACK).count(),
@@ -126,7 +175,7 @@ public class IncidentSlaProjectionService {
     }
 
     public List<SlaIncidentResponseDTO> getAllIncidents() {
-        return repository.findAll().stream()
+        return activeIncidents().stream()
                 .sorted(Comparator.comparing(IncidentSlaProjection::getLastEventAt, Comparator.nullsLast(Comparator.reverseOrder())))
                 .map(this::mapIncident)
                 .toList();
@@ -137,7 +186,7 @@ public class IncidentSlaProjectionService {
                                                         String assignmentGroupName,
                                                         String keyword) {
         String normalizedKeyword = keyword != null ? keyword.trim().toLowerCase(Locale.ROOT) : null;
-        return repository.findAll().stream()
+        return activeIncidents().stream()
                 .filter(incident -> computedStatus == null || computedStatus.isBlank()
                         || incident.getComputedStatus().name().equalsIgnoreCase(computedStatus))
                 .filter(incident -> severity == null || severity.isBlank()
@@ -154,22 +203,25 @@ public class IncidentSlaProjectionService {
     }
 
     public List<SlaIncidentResponseDTO> getAtRiskIncidents() {
-        return repository.findAllByComputedStatusOrderByLastEventAtDesc(SlaProjectionStatus.AT_RISK)
-                .stream()
+        return activeIncidents().stream()
+                .filter(incident -> incident.getComputedStatus() == SlaProjectionStatus.AT_RISK)
+                .sorted(Comparator.comparing(IncidentSlaProjection::getLastEventAt, Comparator.nullsLast(Comparator.reverseOrder())))
                 .map(this::mapIncident)
                 .toList();
     }
 
     public List<SlaIncidentResponseDTO> getBreachedIncidents() {
-        return repository.findAllByComputedStatusOrderByLastEventAtDesc(SlaProjectionStatus.BREACHED)
-                .stream()
+        return activeIncidents().stream()
+                .filter(incident -> incident.getComputedStatus() == SlaProjectionStatus.BREACHED)
+                .sorted(Comparator.comparing(IncidentSlaProjection::getLastEventAt, Comparator.nullsLast(Comparator.reverseOrder())))
                 .map(this::mapIncident)
                 .toList();
     }
 
     public List<SlaIncidentResponseDTO> getPausedIncidents() {
-        return repository.findAllByComputedStatusOrderByLastEventAtDesc(SlaProjectionStatus.PAUSED)
-                .stream()
+        return activeIncidents().stream()
+                .filter(incident -> incident.getComputedStatus() == SlaProjectionStatus.PAUSED)
+                .sorted(Comparator.comparing(IncidentSlaProjection::getLastEventAt, Comparator.nullsLast(Comparator.reverseOrder())))
                 .map(this::mapIncident)
                 .toList();
     }
@@ -181,7 +233,7 @@ public class IncidentSlaProjectionService {
     }
 
     public List<SlaSeveritySummaryDTO> getSeveritySummary() {
-        Map<String, List<IncidentSlaProjection>> grouped = repository.findAll().stream()
+        Map<String, List<IncidentSlaProjection>> grouped = activeIncidents().stream()
                 .filter(incident -> incident.getSeverity() != null)
                 .collect(Collectors.groupingBy(IncidentSlaProjection::getSeverity));
 
@@ -320,5 +372,44 @@ public class IncidentSlaProjectionService {
         processedEvent.setOccurredAt(resolveOccurredAt(event));
         processedEvent.setProcessedAt(LocalDateTime.now());
         processedIncidentEventRepository.save(processedEvent);
+    }
+
+    private void persistDeadLetter(String payload, Exception ex) {
+        SlaDeadLetterEvent deadLetterEvent = new SlaDeadLetterEvent();
+        deadLetterEvent.setPayload(payload);
+        deadLetterEvent.setErrorMessage(resolveErrorMessage(ex));
+        deadLetterEvent.setRetryCount(0);
+        deadLetterEvent.setResolved(false);
+        deadLetterEvent.setFailedAt(LocalDateTime.now());
+        slaDeadLetterEventRepository.save(deadLetterEvent);
+    }
+
+    private String resolveErrorMessage(Exception ex) {
+        if (ex.getMessage() != null && !ex.getMessage().isBlank()) {
+            return ex.getMessage();
+        }
+        return ex.getClass().getSimpleName();
+    }
+
+    private SlaDeadLetterEventResponseDTO mapDeadLetter(SlaDeadLetterEvent event) {
+        return new SlaDeadLetterEventResponseDTO(
+                event.getId(),
+                event.getErrorMessage(),
+                event.getRetryCount(),
+                event.isResolved(),
+                event.getFailedAt(),
+                event.getLastRetriedAt()
+        );
+    }
+
+    private boolean shouldIgnorePayload(JsonNode root) {
+        String eventType = root.path("eventType").asText("");
+        return "ESCALATION_TRIGGERED".equalsIgnoreCase(eventType);
+    }
+
+    private List<IncidentSlaProjection> activeIncidents() {
+        return repository.findAll().stream()
+                .filter(incident -> incident.getDeletedAt() == null)
+                .toList();
     }
 }

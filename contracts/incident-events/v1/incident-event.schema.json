@@ -12,6 +12,9 @@
     "caseId",
     "title",
     "severity",
+    "impact",
+    "urgency",
+    "priority",
     "status",
     "slaStatus",
     "slaTargetMinutes",
@@ -52,11 +55,36 @@
     "severity": {
       "type": "string"
     },
+    "impact": {
+      "type": "string",
+      "enum": ["LOW", "MEDIUM", "HIGH", "ENTERPRISE"]
+    },
+    "urgency": {
+      "type": "string",
+      "enum": ["LOW", "MEDIUM", "HIGH"]
+    },
+    "priority": {
+      "type": "string",
+      "enum": ["P1", "P2", "P3", "P4"]
+    },
     "status": {
       "type": "string"
     },
     "slaStatus": {
       "type": "string"
+    },
+    "ackSlaDueAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "ackSlaStatus": {
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "slaTargetMinutes": {
       "type": "integer"
@@ -129,6 +157,25 @@
         "null"
       ],
       "format": "date-time"
+    },
+    "deletedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "deletedBy": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "deletionReason": {
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "occurredAt": {
       "type": "string",

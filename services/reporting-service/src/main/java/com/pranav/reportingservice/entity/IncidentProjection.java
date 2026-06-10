@@ -37,6 +37,13 @@ public class IncidentProjection {
 
     private LocalDateTime closedAt;
 
+    private LocalDateTime deletedAt;
+
+    private String deletedBy;
+
+    @Column(length = 2000)
+    private String deletionReason;
+
     private String lastSchemaVersion;
 
     private String lastProducer;
@@ -73,6 +80,12 @@ public class IncidentProjection {
     public void setResolvedAt(LocalDateTime resolvedAt) { this.resolvedAt = resolvedAt; }
     public LocalDateTime getClosedAt() { return closedAt; }
     public void setClosedAt(LocalDateTime closedAt) { this.closedAt = closedAt; }
+    public LocalDateTime getDeletedAt() { return deletedAt; }
+    public void setDeletedAt(LocalDateTime deletedAt) { this.deletedAt = deletedAt; }
+    public String getDeletedBy() { return deletedBy; }
+    public void setDeletedBy(String deletedBy) { this.deletedBy = deletedBy; }
+    public String getDeletionReason() { return deletionReason; }
+    public void setDeletionReason(String deletionReason) { this.deletionReason = deletionReason; }
     public String getLastSchemaVersion() { return lastSchemaVersion; }
     public void setLastSchemaVersion(String lastSchemaVersion) { this.lastSchemaVersion = lastSchemaVersion; }
     public String getLastProducer() { return lastProducer; }

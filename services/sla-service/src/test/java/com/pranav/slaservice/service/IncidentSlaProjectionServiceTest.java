@@ -8,6 +8,7 @@ import com.pranav.slaservice.entity.SlaPolicyProjection;
 import com.pranav.slaservice.entity.SlaProjectionStatus;
 import com.pranav.slaservice.repository.IncidentSlaProjectionRepository;
 import com.pranav.slaservice.repository.ProcessedIncidentEventRepository;
+import com.pranav.slaservice.repository.SlaDeadLetterEventRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -33,6 +34,9 @@ class IncidentSlaProjectionServiceTest {
     private ProcessedIncidentEventRepository processedIncidentEventRepository;
 
     @Mock
+    private SlaDeadLetterEventRepository slaDeadLetterEventRepository;
+
+    @Mock
     private SlaPolicyProjectionService slaPolicyProjectionService;
 
     @Mock
@@ -48,6 +52,7 @@ class IncidentSlaProjectionServiceTest {
         service = new IncidentSlaProjectionService(
                 repository,
                 processedIncidentEventRepository,
+                slaDeadLetterEventRepository,
                 slaPolicyProjectionService,
                 slaOutboxEventService,
                 objectMapper
@@ -109,6 +114,35 @@ class IncidentSlaProjectionServiceTest {
     }
 
     @Test
+    void shouldProjectArchiveMetadataFromArchiveEvent() throws Exception {
+        LocalDateTime occurredAt = LocalDateTime.now();
+        LocalDateTime deletedAt = occurredAt.minusMinutes(1);
+        IncidentEventPayloadDTO event = buildEvent(occurredAt);
+        event.setEventType("CASE_ARCHIVED");
+        event.setDeletedAt(deletedAt);
+        event.setDeletedBy("manager@ims.local");
+        event.setDeletionReason("Retention archive");
+        String payload = objectMapper.writeValueAsString(event);
+
+        SlaPolicyProjection policy = new SlaPolicyProjection();
+        policy.setSeverity("HIGH");
+        policy.setTargetMinutes(240);
+        policy.setWarningThresholdPercent(75);
+
+        when(processedIncidentEventRepository.existsByEventKey(any())).thenReturn(false);
+        when(repository.findById(303L)).thenReturn(Optional.empty());
+        when(slaPolicyProjectionService.getActiveBySeverity("HIGH")).thenReturn(policy);
+
+        service.processRawEvent(payload);
+
+        verify(repository).save(org.mockito.ArgumentMatchers.argThat(projection ->
+                deletedAt.equals(projection.getDeletedAt())
+                        && "manager@ims.local".equals(projection.getDeletedBy())
+                        && "Retention archive".equals(projection.getDeletionReason())
+        ));
+    }
+
+    @Test
     void shouldCaptureSlaOutboxEventWhenFreshEventChangesComputedStatus() throws Exception {
         LocalDateTime occurredAt = LocalDateTime.now();
         IncidentEventPayloadDTO event = buildEvent(occurredAt);
@@ -160,10 +194,61 @@ class IncidentSlaProjectionServiceTest {
         verify(repository).saveAll(List.of(incident));
     }
 
+    @Test
+    void schedulerShouldNotRefreshArchivedIncidents() {
+        LocalDateTime now = LocalDateTime.now();
+        IncidentSlaProjection active = new IncidentSlaProjection();
+        active.setCaseId(303L);
+        active.setSeverity("HIGH");
+        active.setStatus("IN_PROGRESS");
+        active.setComputedStatus(SlaProjectionStatus.ON_TRACK);
+        active.setSlaTargetMinutes(240);
+        active.setSlaDueAt(now.minusMinutes(1));
+        active.setCreatedAt(now.minusMinutes(300));
+
+        IncidentSlaProjection archived = new IncidentSlaProjection();
+        archived.setCaseId(404L);
+        archived.setSeverity("CRITICAL");
+        archived.setStatus("IN_PROGRESS");
+        archived.setComputedStatus(SlaProjectionStatus.ON_TRACK);
+        archived.setSlaTargetMinutes(60);
+        archived.setSlaDueAt(now.minusMinutes(1));
+        archived.setCreatedAt(now.minusMinutes(300));
+        archived.setDeletedAt(now.minusMinutes(5));
+
+        when(repository.findAll()).thenReturn(List.of(active, archived));
+
+        service.refreshComputedStatuses();
+
+        verify(slaOutboxEventService).captureStatusChanged(
+                active,
+                SlaProjectionStatus.ON_TRACK,
+                SlaProjectionStatus.BREACHED
+        );
+        verify(repository).saveAll(List.of(active));
+    }
+
+    @Test
+    void shouldPersistDeadLetterWhenPayloadIsInvalid() {
+        service.processRawEvent("{invalid-json");
+
+        verify(slaDeadLetterEventRepository).save(any());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void shouldIgnoreEscalationTriggeredPayloadWithoutDeadLetter() {
+        service.processRawEvent("{\"eventType\":\"ESCALATION_TRIGGERED\",\"caseId\":707,\"triggerType\":\"SLA_BREACHED\",\"recipient\":\"INCIDENT_MANAGER\"}");
+
+        verify(slaDeadLetterEventRepository, never()).save(any());
+        verify(repository, never()).save(any());
+        verify(processedIncidentEventRepository, never()).save(any());
+    }
+
     private IncidentEventPayloadDTO buildEvent(LocalDateTime occurredAt) {
         IncidentEventPayloadDTO event = new IncidentEventPayloadDTO();
         event.setSchemaVersion("v1");
-        event.setProducer("incident-manager");
+        event.setProducer("incident-service");
         event.setEventId("evt-303");
         event.setCorrelationId("corr-303");
         event.setAggregateType("CASE");

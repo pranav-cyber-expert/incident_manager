@@ -6,6 +6,7 @@ import com.pranav.reportingservice.dto.IncidentEventPayloadDTO;
 import com.pranav.reportingservice.entity.IncidentProjection;
 import com.pranav.reportingservice.repository.IncidentProjectionRepository;
 import com.pranav.reportingservice.repository.ProcessedIncidentEventRepository;
+import com.pranav.reportingservice.repository.ReportingDeadLetterEventRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,6 +32,9 @@ class ReportingProjectionServiceTest {
     @Mock
     private ProcessedIncidentEventRepository processedIncidentEventRepository;
 
+    @Mock
+    private ReportingDeadLetterEventRepository reportingDeadLetterEventRepository;
+
     private ReportingProjectionService service;
     private ObjectMapper objectMapper;
 
@@ -41,6 +45,7 @@ class ReportingProjectionServiceTest {
         service = new ReportingProjectionService(
                 incidentProjectionRepository,
                 processedIncidentEventRepository,
+                reportingDeadLetterEventRepository,
                 objectMapper
         );
     }
@@ -75,6 +80,66 @@ class ReportingProjectionServiceTest {
 
         verify(incidentProjectionRepository, never()).save(any());
         verify(processedIncidentEventRepository).save(any());
+    }
+
+    @Test
+    void shouldProjectArchiveMetadataFromArchiveEvent() throws Exception {
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime deletedAt = now.minusMinutes(1);
+        IncidentEventPayloadDTO event = buildEvent(now);
+        event.setEventType("CASE_ARCHIVED");
+        event.setDeletedAt(deletedAt);
+        event.setDeletedBy("manager@ims.local");
+        event.setDeletionReason("Retention archive");
+        String payload = objectMapper.writeValueAsString(event);
+
+        when(processedIncidentEventRepository.existsByEventKey(any())).thenReturn(false);
+        when(incidentProjectionRepository.findById(202L)).thenReturn(Optional.empty());
+
+        service.processRawEvent(payload);
+
+        verify(incidentProjectionRepository).save(org.mockito.ArgumentMatchers.argThat(projection ->
+                deletedAt.equals(projection.getDeletedAt())
+                        && "manager@ims.local".equals(projection.getDeletedBy())
+                        && "Retention archive".equals(projection.getDeletionReason())
+        ));
+    }
+
+    @Test
+    void shouldExcludeArchivedIncidentsFromOperationalMetrics() {
+        LocalDateTime now = LocalDateTime.now();
+        IncidentProjection active = projection(
+                21L,
+                "HIGH",
+                "IN_PROGRESS",
+                "ON_TRACK",
+                false,
+                now.minusHours(1),
+                null,
+                null,
+                null
+        );
+        IncidentProjection archived = projection(
+                22L,
+                "CRITICAL",
+                "IN_PROGRESS",
+                "BREACHED",
+                true,
+                now.minusHours(2),
+                null,
+                null,
+                null
+        );
+        archived.setDeletedAt(now);
+        when(incidentProjectionRepository.findAll()).thenReturn(List.of(active, archived));
+
+        var metrics = service.getOperationalMetrics();
+        var summary = service.getSummary();
+
+        assertThat(metrics.getTotalIncidents()).isEqualTo(1);
+        assertThat(metrics.getHighSeverityOpenIncidents()).isEqualTo(1);
+        assertThat(summary.getTotalIncidents()).isEqualTo(1);
+        assertThat(summary.getMajorIncidents()).isZero();
     }
 
     @Test
@@ -119,10 +184,80 @@ class ReportingProjectionServiceTest {
         assertThat(metrics.getAverageMttrMinutes()).isEqualTo(180.0);
     }
 
+    @Test
+    void shouldBuildTrendSeriesForRequestedWindow() {
+        LocalDateTime now = LocalDateTime.now();
+        IncidentProjection createdToday = projection(
+                11L,
+                "HIGH",
+                "OPEN",
+                "ON_TRACK",
+                false,
+                now.minusHours(1),
+                null,
+                null,
+                null
+        );
+        createdToday.setLastEventAt(now.minusHours(1));
+
+        IncidentProjection closedYesterday = projection(
+                12L,
+                "MEDIUM",
+                "CLOSED",
+                "ON_TRACK",
+                false,
+                now.minusDays(1).minusHours(4),
+                now.minusDays(1).minusHours(3),
+                now.minusDays(1).minusHours(1),
+                now.minusDays(1)
+        );
+        closedYesterday.setLastEventAt(now.minusDays(1));
+
+        IncidentProjection breachedToday = projection(
+                13L,
+                "CRITICAL",
+                "IN_PROGRESS",
+                "BREACHED",
+                true,
+                now.minusDays(2),
+                now.minusDays(2).plusHours(1),
+                null,
+                null
+        );
+        breachedToday.setLastEventAt(now.minusHours(2));
+
+        when(incidentProjectionRepository.findAll()).thenReturn(List.of(createdToday, closedYesterday, breachedToday));
+
+        var trends = service.getTrendSeries(3);
+
+        assertThat(trends.getDays()).isEqualTo(3);
+        assertThat(trends.getPoints()).hasSize(3);
+        assertThat(trends.getPoints().get(2).getCreatedIncidents()).isEqualTo(1);
+        assertThat(trends.getPoints().get(2).getBreachedIncidents()).isEqualTo(1);
+        assertThat(trends.getPoints().get(1).getClosedIncidents()).isEqualTo(1);
+    }
+
+    @Test
+    void shouldPersistDeadLetterWhenPayloadIsInvalid() {
+        service.processRawEvent("{invalid-json");
+
+        verify(reportingDeadLetterEventRepository).save(any());
+        verify(incidentProjectionRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldIgnoreEscalationTriggeredPayloadWithoutDeadLetter() {
+        service.processRawEvent("{\"eventType\":\"ESCALATION_TRIGGERED\",\"caseId\":707,\"triggerType\":\"SLA_BREACHED\",\"recipient\":\"INCIDENT_MANAGER\"}");
+
+        verify(reportingDeadLetterEventRepository, never()).save(any());
+        verify(incidentProjectionRepository, never()).save(any());
+        verify(processedIncidentEventRepository, never()).save(any());
+    }
+
     private IncidentEventPayloadDTO buildEvent(LocalDateTime occurredAt) {
         IncidentEventPayloadDTO event = new IncidentEventPayloadDTO();
         event.setSchemaVersion("v1");
-        event.setProducer("incident-manager");
+        event.setProducer("incident-service");
         event.setEventId("evt-202");
         event.setCorrelationId("corr-202");
         event.setAggregateType("CASE");

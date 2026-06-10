@@ -1,7 +1,10 @@
 package com.pranav.slaservice.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 import java.time.LocalDateTime;
 
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class IncidentEventPayloadDTO {
 
     private String schemaVersion;
@@ -13,8 +16,13 @@ public class IncidentEventPayloadDTO {
     private Long caseId;
     private String title;
     private String severity;
+    private String impact;
+    private String urgency;
+    private String priority;
     private String status;
     private String slaStatus;
+    private LocalDateTime ackSlaDueAt;
+    private String ackSlaStatus;
     private Integer slaTargetMinutes;
     private LocalDateTime slaDueAt;
     private LocalDateTime slaPausedAt;
@@ -29,6 +37,9 @@ public class IncidentEventPayloadDTO {
     private LocalDateTime acknowledgedAt;
     private LocalDateTime resolvedAt;
     private LocalDateTime closedAt;
+    private LocalDateTime deletedAt;
+    private String deletedBy;
+    private String deletionReason;
     private LocalDateTime occurredAt;
 
     public String getSchemaVersion() { return schemaVersion; }
@@ -49,10 +60,20 @@ public class IncidentEventPayloadDTO {
     public void setTitle(String title) { this.title = title; }
     public String getSeverity() { return severity; }
     public void setSeverity(String severity) { this.severity = severity; }
+    public String getImpact() { return impact; }
+    public void setImpact(String impact) { this.impact = impact; }
+    public String getUrgency() { return urgency; }
+    public void setUrgency(String urgency) { this.urgency = urgency; }
+    public String getPriority() { return priority; }
+    public void setPriority(String priority) { this.priority = priority; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
     public String getSlaStatus() { return slaStatus; }
     public void setSlaStatus(String slaStatus) { this.slaStatus = slaStatus; }
+    public LocalDateTime getAckSlaDueAt() { return ackSlaDueAt; }
+    public void setAckSlaDueAt(LocalDateTime ackSlaDueAt) { this.ackSlaDueAt = ackSlaDueAt; }
+    public String getAckSlaStatus() { return ackSlaStatus; }
+    public void setAckSlaStatus(String ackSlaStatus) { this.ackSlaStatus = ackSlaStatus; }
     public Integer getSlaTargetMinutes() { return slaTargetMinutes; }
     public void setSlaTargetMinutes(Integer slaTargetMinutes) { this.slaTargetMinutes = slaTargetMinutes; }
     public LocalDateTime getSlaDueAt() { return slaDueAt; }
@@ -81,6 +102,12 @@ public class IncidentEventPayloadDTO {
     public void setResolvedAt(LocalDateTime resolvedAt) { this.resolvedAt = resolvedAt; }
     public LocalDateTime getClosedAt() { return closedAt; }
     public void setClosedAt(LocalDateTime closedAt) { this.closedAt = closedAt; }
+    public LocalDateTime getDeletedAt() { return deletedAt; }
+    public void setDeletedAt(LocalDateTime deletedAt) { this.deletedAt = deletedAt; }
+    public String getDeletedBy() { return deletedBy; }
+    public void setDeletedBy(String deletedBy) { this.deletedBy = deletedBy; }
+    public String getDeletionReason() { return deletionReason; }
+    public void setDeletionReason(String deletionReason) { this.deletionReason = deletionReason; }
     public LocalDateTime getOccurredAt() { return occurredAt; }
     public void setOccurredAt(LocalDateTime occurredAt) { this.occurredAt = occurredAt; }
 }

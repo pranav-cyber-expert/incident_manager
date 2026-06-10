@@ -33,6 +33,10 @@ public class IncidentSlaProjection {
     private String assigneeEmail;
     private LocalDateTime createdAt;
     private LocalDateTime closedAt;
+    private LocalDateTime deletedAt;
+    private String deletedBy;
+    @Column(length = 2000)
+    private String deletionReason;
     private LocalDateTime lastEventAt;
     private String lastEventType;
 
@@ -66,6 +70,12 @@ public class IncidentSlaProjection {
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getClosedAt() { return closedAt; }
     public void setClosedAt(LocalDateTime closedAt) { this.closedAt = closedAt; }
+    public LocalDateTime getDeletedAt() { return deletedAt; }
+    public void setDeletedAt(LocalDateTime deletedAt) { this.deletedAt = deletedAt; }
+    public String getDeletedBy() { return deletedBy; }
+    public void setDeletedBy(String deletedBy) { this.deletedBy = deletedBy; }
+    public String getDeletionReason() { return deletionReason; }
+    public void setDeletionReason(String deletionReason) { this.deletionReason = deletionReason; }
     public LocalDateTime getLastEventAt() { return lastEventAt; }
     public void setLastEventAt(LocalDateTime lastEventAt) { this.lastEventAt = lastEventAt; }
     public String getLastEventType() { return lastEventType; }
