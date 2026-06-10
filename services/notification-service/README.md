@@ -42,6 +42,8 @@ This scaffold provides:
 - `GET /notifications`
 - `GET /notifications?status=PENDING`
 - `GET /notifications/summary`
+- `GET /notifications/retry-queue`
+- `GET /notifications/dead-letter`
 - `GET /notifications/cases/{caseId}`
 - `POST /notifications/{id}/retry`
 

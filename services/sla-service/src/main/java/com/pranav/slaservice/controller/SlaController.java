@@ -1,6 +1,7 @@
 package com.pranav.slaservice.controller;
 
 import com.pranav.slaservice.dto.SlaIncidentResponseDTO;
+import com.pranav.slaservice.dto.SlaDeadLetterEventResponseDTO;
 import com.pranav.slaservice.dto.SlaPolicyRequestDTO;
 import com.pranav.slaservice.dto.SlaSeveritySummaryDTO;
 import com.pranav.slaservice.dto.SlaSummaryDTO;
@@ -76,5 +77,15 @@ public class SlaController {
     @PostMapping("/policies")
     public SlaPolicyProjection createOrUpdatePolicy(@RequestBody SlaPolicyRequestDTO dto) {
         return slaPolicyProjectionService.createOrUpdate(dto);
+    }
+
+    @GetMapping("/dead-letter")
+    public List<SlaDeadLetterEventResponseDTO> getDeadLetterEvents() {
+        return incidentSlaProjectionService.getDeadLetterEvents();
+    }
+
+    @PostMapping("/dead-letter/{id}/retry")
+    public SlaDeadLetterEventResponseDTO retryDeadLetterEvent(@PathVariable Long id) {
+        return incidentSlaProjectionService.retryDeadLetterEvent(id);
     }
 }

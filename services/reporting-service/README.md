@@ -20,11 +20,13 @@ This scaffold provides:
 - Spring Boot service skeleton
 - Kafka consumer configuration
 - projection model for incident summaries
-- REST endpoints for summary, high-severity, filtered incident search, and grouped summaries
+- REST endpoints for summary, high-severity, filtered incident search, grouped summaries, and analytics trends
 
 ## Current Read Endpoints
 
 - `GET /reporting/summary`
+- `GET /reporting/analytics/operational`
+- `GET /reporting/analytics/trends?days=7`
 - `GET /reporting/high-severity`
 - `GET /reporting/incidents`
 - `GET /reporting/teams/summary`

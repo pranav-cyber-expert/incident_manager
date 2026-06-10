@@ -16,11 +16,14 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -123,10 +126,144 @@ class NotificationProjectionServiceTest {
         ));
     }
 
+    @Test
+    void shouldIgnoreEscalationTriggeredPayload() {
+        service.processRawEvent("{\"eventType\":\"ESCALATION_TRIGGERED\",\"caseId\":707,\"triggerType\":\"SLA_BREACHED\",\"recipient\":\"INCIDENT_MANAGER\"}");
+
+        verify(inboundIncidentEventRepository, never()).save(any());
+        verify(notificationRecordRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldMarkNotificationSentWhenDeliverySucceeds() {
+        NotificationRecord record = new NotificationRecord();
+        record.setCaseId(101L);
+        record.setDeliveryStatus(com.pranav.notificationservice.entity.NotificationDeliveryStatus.PENDING);
+        record.setNextAttemptAt(LocalDateTime.now().minusSeconds(1));
+
+        when(notificationRecordRepository.findByDeliveryStatusInAndNextAttemptAtLessThanEqual(any(), any()))
+                .thenReturn(List.of(record));
+
+        service.processPendingNotifications();
+
+        verify(notificationDeliveryRouter).deliver(record);
+        verify(notificationRecordRepository).save(argThat(saved ->
+                saved.getDeliveryStatus() == com.pranav.notificationservice.entity.NotificationDeliveryStatus.SENT
+                        && saved.getDeliveredAt() != null
+                        && saved.getNextAttemptAt() == null
+        ));
+    }
+
+    @Test
+    void shouldMoveNotificationToRetryWhenDeliveryFails() {
+        NotificationRecord record = new NotificationRecord();
+        record.setCaseId(102L);
+        record.setDeliveryStatus(com.pranav.notificationservice.entity.NotificationDeliveryStatus.PENDING);
+        record.setRetryCount(0);
+        record.setNextAttemptAt(LocalDateTime.now().minusSeconds(1));
+
+        when(notificationRecordRepository.findByDeliveryStatusInAndNextAttemptAtLessThanEqual(any(), any()))
+                .thenReturn(List.of(record));
+        org.mockito.Mockito.doThrow(new IllegalStateException("provider timeout"))
+                .when(notificationDeliveryRouter).deliver(record);
+
+        service.processPendingNotifications();
+
+        verify(notificationRecordRepository).save(argThat(saved ->
+                saved.getDeliveryStatus() == com.pranav.notificationservice.entity.NotificationDeliveryStatus.RETRY
+                        && saved.getRetryCount() == 1
+                        && saved.getNextAttemptAt() != null
+                        && "provider timeout".equals(saved.getLastError())
+        ));
+    }
+
+    @Test
+    void shouldMoveNotificationToDeadLetterAfterMaxRetries() {
+        NotificationRecord record = new NotificationRecord();
+        record.setCaseId(103L);
+        record.setDeliveryStatus(com.pranav.notificationservice.entity.NotificationDeliveryStatus.RETRY);
+        record.setRetryCount(4);
+        record.setNextAttemptAt(LocalDateTime.now().minusSeconds(1));
+
+        when(notificationRecordRepository.findByDeliveryStatusInAndNextAttemptAtLessThanEqual(any(), any()))
+                .thenReturn(List.of(record));
+        org.mockito.Mockito.doThrow(new IllegalStateException("provider unavailable"))
+                .when(notificationDeliveryRouter).deliver(record);
+
+        service.processPendingNotifications();
+
+        verify(notificationRecordRepository).save(argThat(saved ->
+                saved.getDeliveryStatus() == com.pranav.notificationservice.entity.NotificationDeliveryStatus.DEAD_LETTER
+                        && saved.getRetryCount() == 5
+                        && saved.getNextAttemptAt() == null
+                        && "provider unavailable".equals(saved.getLastError())
+        ));
+    }
+
+    @Test
+    void shouldResetNotificationForManualRetry() {
+        NotificationRecord record = new NotificationRecord();
+        record.setCaseId(104L);
+        record.setChannel(NotificationChannel.EMAIL);
+        record.setDeliveryStatus(com.pranav.notificationservice.entity.NotificationDeliveryStatus.DEAD_LETTER);
+        record.setRecipient("ops@example.com");
+        record.setMessage("dead");
+        record.setCreatedAt(LocalDateTime.now());
+        record.setRetryCount(5);
+        record.setLastError("provider unavailable");
+
+        when(notificationRecordRepository.findById(504L)).thenReturn(Optional.of(record));
+
+        var response = service.retryNotification(504L);
+
+        verify(notificationRecordRepository).save(argThat(saved ->
+                saved.getDeliveryStatus() == com.pranav.notificationservice.entity.NotificationDeliveryStatus.PENDING
+                        && saved.getNextAttemptAt() != null
+                        && saved.getLastError() == null
+        ));
+        assertThat(response.getDeliveryStatus()).isEqualTo("PENDING");
+    }
+
+    @Test
+    void shouldExposeRetryQueueAndDeadLetterViews() {
+        NotificationRecord pending = new NotificationRecord();
+        pending.setCaseId(201L);
+        pending.setChannel(NotificationChannel.EMAIL);
+        pending.setDeliveryStatus(com.pranav.notificationservice.entity.NotificationDeliveryStatus.PENDING);
+        pending.setRecipient("ops@example.com");
+        pending.setMessage("pending");
+        pending.setCreatedAt(LocalDateTime.now());
+        pending.setRetryCount(0);
+
+        NotificationRecord deadLetter = new NotificationRecord();
+        deadLetter.setCaseId(202L);
+        deadLetter.setChannel(NotificationChannel.EMAIL);
+        deadLetter.setDeliveryStatus(com.pranav.notificationservice.entity.NotificationDeliveryStatus.DEAD_LETTER);
+        deadLetter.setRecipient("ops@example.com");
+        deadLetter.setMessage("dead");
+        deadLetter.setCreatedAt(LocalDateTime.now());
+        deadLetter.setRetryCount(5);
+
+        when(notificationRecordRepository.findByDeliveryStatusInOrderByCreatedAtDesc(any()))
+                .thenReturn(List.of(pending));
+        when(notificationRecordRepository.findByDeliveryStatusOrderByCreatedAtDesc(com.pranav.notificationservice.entity.NotificationDeliveryStatus.DEAD_LETTER))
+                .thenReturn(List.of(deadLetter));
+
+        var retryQueue = service.getRetryQueue();
+        var deadLetters = service.getDeadLetterNotifications();
+
+        assertThat(retryQueue).hasSize(1);
+        assertThat(retryQueue.get(0).getDeliveryStatus()).isEqualTo("PENDING");
+        assertThat(deadLetters).hasSize(1);
+        assertThat(deadLetters.get(0).getDeliveryStatus()).isEqualTo("DEAD_LETTER");
+        verify(notificationRecordRepository, times(1)).findByDeliveryStatusInOrderByCreatedAtDesc(any());
+        verify(notificationRecordRepository, times(1)).findByDeliveryStatusOrderByCreatedAtDesc(com.pranav.notificationservice.entity.NotificationDeliveryStatus.DEAD_LETTER);
+    }
+
     private IncidentEventPayloadDTO buildEvent(LocalDateTime occurredAt) {
         IncidentEventPayloadDTO event = new IncidentEventPayloadDTO();
         event.setSchemaVersion("v1");
-        event.setProducer("incident-manager");
+        event.setProducer("incident-service");
         event.setEventId("evt-101");
         event.setCorrelationId("corr-101");
         event.setAggregateType("CASE");

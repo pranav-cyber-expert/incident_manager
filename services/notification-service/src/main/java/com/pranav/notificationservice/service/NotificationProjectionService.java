@@ -1,5 +1,6 @@
 package com.pranav.notificationservice.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pranav.notificationservice.delivery.NotificationDeliveryRouter;
 import com.pranav.notificationservice.dto.IncidentEventPayloadDTO;
@@ -48,6 +49,11 @@ public class NotificationProjectionService {
     @Transactional
     public void processRawEvent(String payload) {
         try {
+            JsonNode root = objectMapper.readTree(payload);
+            if (shouldIgnorePayload(root)) {
+                log.info("Skipping non-notification incident event payload with eventType {}", root.path("eventType").asText("UNKNOWN"));
+                return;
+            }
             IncidentEventPayloadDTO event = objectMapper.readValue(payload, IncidentEventPayloadDTO.class);
             MDC.put("correlationId", event.getCorrelationId());
             validateSchema(event);
@@ -172,9 +178,23 @@ public class NotificationProjectionService {
     }
 
     public List<NotificationRecordResponseDTO> getNotificationsByStatus(NotificationDeliveryStatus status) {
-        return notificationRecordRepository.findAllByOrderByCreatedAtDesc()
+        return notificationRecordRepository.findByDeliveryStatusOrderByCreatedAtDesc(status)
                 .stream()
-                .filter(record -> record.getDeliveryStatus() == status)
+                .map(this::mapRecord)
+                .toList();
+    }
+
+    public List<NotificationRecordResponseDTO> getRetryQueue() {
+        return notificationRecordRepository.findByDeliveryStatusInOrderByCreatedAtDesc(
+                        List.of(NotificationDeliveryStatus.PENDING, NotificationDeliveryStatus.RETRY))
+                .stream()
+                .map(this::mapRecord)
+                .toList();
+    }
+
+    public List<NotificationRecordResponseDTO> getDeadLetterNotifications() {
+        return notificationRecordRepository.findByDeliveryStatusOrderByCreatedAtDesc(NotificationDeliveryStatus.DEAD_LETTER)
+                .stream()
                 .map(this::mapRecord)
                 .toList();
     }
@@ -382,5 +402,10 @@ public class NotificationProjectionService {
                 event.getEventType(),
                 String.valueOf(resolveOccurredAt(event)),
                 event.getCorrelationId() != null ? event.getCorrelationId() : "NA");
+    }
+
+    private boolean shouldIgnorePayload(JsonNode root) {
+        String eventType = root.path("eventType").asText("");
+        return "ESCALATION_TRIGGERED".equalsIgnoreCase(eventType);
     }
 }

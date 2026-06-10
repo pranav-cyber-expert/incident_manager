@@ -11,6 +11,7 @@ spring:
     baseline-on-migrate: true
 
   jpa:
+    open-in-view: false
     hibernate:
       ddl-auto: validate
     show-sql: ${REPORTING_SHOW_SQL:true}

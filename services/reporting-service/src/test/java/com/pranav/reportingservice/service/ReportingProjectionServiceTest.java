@@ -13,6 +13,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -186,19 +187,22 @@ class ReportingProjectionServiceTest {
 
     @Test
     void shouldBuildTrendSeriesForRequestedWindow() {
-        LocalDateTime now = LocalDateTime.now();
+        LocalDate today = LocalDate.now();
+        LocalDateTime todayMorning = today.atTime(10, 0);
+        LocalDateTime yesterdayMorning = today.minusDays(1).atTime(10, 0);
+        LocalDateTime twoDaysAgoMorning = today.minusDays(2).atTime(10, 0);
         IncidentProjection createdToday = projection(
                 11L,
                 "HIGH",
                 "OPEN",
                 "ON_TRACK",
                 false,
-                now.minusHours(1),
+                todayMorning,
                 null,
                 null,
                 null
         );
-        createdToday.setLastEventAt(now.minusHours(1));
+        createdToday.setLastEventAt(todayMorning);
 
         IncidentProjection closedYesterday = projection(
                 12L,
@@ -206,12 +210,12 @@ class ReportingProjectionServiceTest {
                 "CLOSED",
                 "ON_TRACK",
                 false,
-                now.minusDays(1).minusHours(4),
-                now.minusDays(1).minusHours(3),
-                now.minusDays(1).minusHours(1),
-                now.minusDays(1)
+                yesterdayMorning.minusHours(4),
+                yesterdayMorning.minusHours(3),
+                yesterdayMorning.minusHours(1),
+                yesterdayMorning
         );
-        closedYesterday.setLastEventAt(now.minusDays(1));
+        closedYesterday.setLastEventAt(yesterdayMorning);
 
         IncidentProjection breachedToday = projection(
                 13L,
@@ -219,12 +223,12 @@ class ReportingProjectionServiceTest {
                 "IN_PROGRESS",
                 "BREACHED",
                 true,
-                now.minusDays(2),
-                now.minusDays(2).plusHours(1),
+                twoDaysAgoMorning,
+                twoDaysAgoMorning.plusHours(1),
                 null,
                 null
         );
-        breachedToday.setLastEventAt(now.minusHours(2));
+        breachedToday.setLastEventAt(todayMorning.plusHours(1));
 
         when(incidentProjectionRepository.findAll()).thenReturn(List.of(createdToday, closedYesterday, breachedToday));
 

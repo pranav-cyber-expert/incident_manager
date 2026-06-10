@@ -36,6 +36,16 @@ public class NotificationRecordController {
         return notificationProjectionService.getSummary();
     }
 
+    @GetMapping("/retry-queue")
+    public List<NotificationRecordResponseDTO> getRetryQueue() {
+        return notificationProjectionService.getRetryQueue();
+    }
+
+    @GetMapping("/dead-letter")
+    public List<NotificationRecordResponseDTO> getDeadLetterNotifications() {
+        return notificationProjectionService.getDeadLetterNotifications();
+    }
+
     @GetMapping("/cases/{caseId}")
     public List<NotificationRecordResponseDTO> getCaseNotifications(@PathVariable Long caseId) {
         return notificationProjectionService.getCaseNotifications(caseId);

@@ -3,11 +3,15 @@ package com.pranav.reportingservice.controller;
 import com.pranav.reportingservice.dto.ReportingIncidentSearchCriteriaDTO;
 import com.pranav.reportingservice.dto.ReportingOperationalMetricsDTO;
 import com.pranav.reportingservice.dto.ReportingSummaryDTO;
+import com.pranav.reportingservice.dto.ReportingDeadLetterEventResponseDTO;
+import com.pranav.reportingservice.dto.ReportingTrendSeriesDTO;
 import com.pranav.reportingservice.dto.SeveritySummaryDTO;
 import com.pranav.reportingservice.dto.TeamIncidentSummaryDTO;
 import com.pranav.reportingservice.entity.IncidentProjection;
 import com.pranav.reportingservice.service.ReportingProjectionService;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -32,6 +36,11 @@ public class ReportingController {
     @GetMapping("/analytics/operational")
     public ReportingOperationalMetricsDTO getOperationalMetrics() {
         return reportingProjectionService.getOperationalMetrics();
+    }
+
+    @GetMapping("/analytics/trends")
+    public ReportingTrendSeriesDTO getTrendSeries(@RequestParam(defaultValue = "7") int days) {
+        return reportingProjectionService.getTrendSeries(days);
     }
 
     @GetMapping("/high-severity")
@@ -66,5 +75,15 @@ public class ReportingController {
     @GetMapping("/severity/summary")
     public List<SeveritySummaryDTO> getSeveritySummaries() {
         return reportingProjectionService.getSeveritySummaries();
+    }
+
+    @GetMapping("/dead-letter")
+    public List<ReportingDeadLetterEventResponseDTO> getDeadLetterEvents() {
+        return reportingProjectionService.getDeadLetterEvents();
+    }
+
+    @PostMapping("/dead-letter/{id}/retry")
+    public ReportingDeadLetterEventResponseDTO retryDeadLetterEvent(@PathVariable Long id) {
+        return reportingProjectionService.retryDeadLetterEvent(id);
     }
 }

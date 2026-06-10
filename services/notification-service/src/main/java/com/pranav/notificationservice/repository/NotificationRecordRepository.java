@@ -10,6 +10,8 @@ import java.util.List;
 public interface NotificationRecordRepository extends JpaRepository<NotificationRecord, Long> {
     List<NotificationRecord> findAllByOrderByCreatedAtDesc();
     List<NotificationRecord> findByCaseIdOrderByCreatedAtDesc(Long caseId);
+    List<NotificationRecord> findByDeliveryStatusOrderByCreatedAtDesc(NotificationDeliveryStatus status);
+    List<NotificationRecord> findByDeliveryStatusInOrderByCreatedAtDesc(List<NotificationDeliveryStatus> statuses);
     List<NotificationRecord> findByDeliveryStatusInAndNextAttemptAtLessThanEqual(List<NotificationDeliveryStatus> statuses,
                                                                                   LocalDateTime nextAttemptAt);
     long countByDeliveryStatus(NotificationDeliveryStatus status);

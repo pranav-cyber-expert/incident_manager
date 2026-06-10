@@ -4,6 +4,8 @@ import com.pranav.slaservice.dto.SlaPolicyRequestDTO;
 import com.pranav.slaservice.entity.SlaPolicyProjection;
 import com.pranav.slaservice.repository.SlaPolicyProjectionRepository;
 import jakarta.annotation.PostConstruct;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -29,11 +31,13 @@ public class SlaPolicyProjectionService {
         return repository.findAll();
     }
 
+    @Cacheable(value = "slaPolicies", key = "#severity")
     public SlaPolicyProjection getActiveBySeverity(String severity) {
         return repository.findBySeverityAndActiveTrue(severity)
                 .orElseThrow(() -> new IllegalArgumentException("Active SLA policy not found for severity " + severity));
     }
 
+    @CacheEvict(value = "slaPolicies", allEntries = true)
     public SlaPolicyProjection createOrUpdate(SlaPolicyRequestDTO dto) {
         SlaPolicyProjection projection = repository.findBySeverity(dto.getSeverity())
                 .orElseGet(SlaPolicyProjection::new);
