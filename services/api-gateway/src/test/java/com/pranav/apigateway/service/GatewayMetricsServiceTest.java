@@ -19,6 +19,7 @@ class GatewayMetricsServiceTest {
                 .tag("downstream", "reporting-service")
                 .tag("method", "GET")
                 .tag("outcome", "SUCCESS")
+                .tag("reason", "NONE")
                 .counter()
                 .count()).isEqualTo(1.0);
 

@@ -24,6 +24,11 @@ public class GatewayReportingController {
         return gatewayProxyService.getReportingOperationalMetrics();
     }
 
+    @GetMapping("/analytics/trends")
+    public ResponseEntity<String> getTrendSeries(@RequestParam(defaultValue = "7") Integer days) {
+        return gatewayProxyService.getReportingTrendSeries(days);
+    }
+
     @GetMapping("/high-severity")
     public ResponseEntity<String> getHighSeverity() {
         return gatewayProxyService.getReportingHighSeverity();
@@ -56,5 +61,15 @@ public class GatewayReportingController {
     @GetMapping("/severity/summary")
     public ResponseEntity<String> getSeveritySummary() {
         return gatewayProxyService.getReportingSeveritySummary();
+    }
+
+    @GetMapping("/dead-letter")
+    public ResponseEntity<String> getDeadLetterEvents() {
+        return gatewayProxyService.getReportingDeadLetterEvents();
+    }
+
+    @PostMapping("/dead-letter/{id}/retry")
+    public ResponseEntity<String> retryDeadLetterEvent(@PathVariable Long id) {
+        return gatewayProxyService.retryReportingDeadLetterEvent(id);
     }
 }

@@ -1,0 +1,24 @@
+spring:
+  cache:
+    type: simple
+  datasource:
+    url: jdbc:h2:mem:identity-service-test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  flyway:
+    enabled: false
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+  data:
+    redis:
+      repositories:
+        enabled: false
+
+management:
+  prometheus:
+    metrics:
+      export:
+        enabled: false

@@ -1,6 +1,11 @@
 server:
   port: 8090
 
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+
 management:
   endpoints:
     web:
@@ -30,7 +35,8 @@ gateway:
     failure-threshold: ${GATEWAY_CIRCUIT_BREAKER_FAILURE_THRESHOLD:3}
     open-duration-ms: ${GATEWAY_CIRCUIT_BREAKER_OPEN_DURATION_MS:30000}
   services:
-    incident-manager-base-url: ${INCIDENT_MANAGER_BASE_URL:http://localhost:8080}
+    incident-service-base-url: ${INCIDENT_SERVICE_BASE_URL:http://localhost:8080}
+    identity-base-url: ${IDENTITY_SERVICE_BASE_URL:http://localhost:8084}
     reporting-base-url: ${REPORTING_SERVICE_BASE_URL:http://localhost:8082}
     notification-base-url: ${NOTIFICATION_SERVICE_BASE_URL:http://localhost:8081}
     sla-base-url: ${SLA_SERVICE_BASE_URL:http://localhost:8083}

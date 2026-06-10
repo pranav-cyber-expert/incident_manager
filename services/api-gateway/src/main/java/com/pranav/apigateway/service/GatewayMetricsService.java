@@ -22,6 +22,7 @@ public class GatewayMetricsService {
                 .tag("downstream", downstream)
                 .tag("method", method)
                 .tag("outcome", "SUCCESS")
+                .tag("reason", "NONE")
                 .register(meterRegistry)
                 .increment();
 

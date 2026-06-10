@@ -61,4 +61,14 @@ public class GatewaySlaController {
     public ResponseEntity<String> upsertPolicy(@RequestBody Object request) {
         return gatewayProxyService.upsertSlaPolicy(request);
     }
+
+    @GetMapping("/dead-letter")
+    public ResponseEntity<String> getDeadLetterEvents() {
+        return gatewayProxyService.getSlaDeadLetterEvents();
+    }
+
+    @PostMapping("/dead-letter/{id}/retry")
+    public ResponseEntity<String> retryDeadLetterEvent(@PathVariable Long id) {
+        return gatewayProxyService.retrySlaDeadLetterEvent(id);
+    }
 }

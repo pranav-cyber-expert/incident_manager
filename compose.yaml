@@ -42,17 +42,25 @@ services:
       timeout: 5s
       retries: 12
 
-  incident-manager:
+  redis:
+    image: redis:7.4-alpine
+    container_name: ims-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+
+  incident-service:
     build:
       context: .
-      dockerfile: Dockerfile
-    container_name: ims-incident-manager
+      dockerfile: services/incident-service/Dockerfile
+    container_name: ims-incident-service
     environment:
       IMS_DB_URL: jdbc:postgresql://postgres:5432/incident_db
       IMS_DB_USERNAME: postgres
       IMS_DB_PASSWORD: postgres
       IMS_SHOW_SQL: "false"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      IDENTITY_SERVICE_BASE_URL: http://identity-service:8084
       NOTIFICATION_SERVICE_BASE_URL: http://notification-service:8081
       REPORTING_SERVICE_BASE_URL: http://reporting-service:8082
       SLA_SERVICE_BASE_URL: http://sla-service:8083
@@ -64,6 +72,8 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+      identity-service:
+        condition: service_started
 
   api-gateway:
     build:
@@ -71,7 +81,8 @@ services:
       dockerfile: services/api-gateway/Dockerfile
     container_name: ims-api-gateway
     environment:
-      INCIDENT_MANAGER_BASE_URL: http://incident-manager:8080
+      IDENTITY_SERVICE_BASE_URL: http://identity-service:8084
+      INCIDENT_SERVICE_BASE_URL: http://incident-service:8080
       NOTIFICATION_SERVICE_BASE_URL: http://notification-service:8081
       REPORTING_SERVICE_BASE_URL: http://reporting-service:8082
       SLA_SERVICE_BASE_URL: http://sla-service:8083
@@ -86,13 +97,37 @@ services:
     ports:
       - "18090:8090"
     depends_on:
-      incident-manager:
+      incident-service:
+        condition: service_started
+      identity-service:
         condition: service_started
       notification-service:
         condition: service_started
       reporting-service:
         condition: service_started
       sla-service:
+        condition: service_started
+
+  identity-service:
+    build:
+      context: .
+      dockerfile: services/identity-service/Dockerfile
+    container_name: ims-identity-service
+    environment:
+      IDENTITY_DB_URL: jdbc:postgresql://postgres:5432/identity_db
+      IDENTITY_DB_USERNAME: postgres
+      IDENTITY_DB_PASSWORD: postgres
+      IDENTITY_SHOW_SQL: "false"
+      IDENTITY_JWT_SECRET: aW1zLWRldmVsb3BtZW50LWp3dC1zaWduaW5nLXNlY3JldC1tdXN0LWJlLTMyLXBsdXMtYnl0ZXM=
+      INTERNAL_SERVICE_TOKEN: ims-local-internal-token-change-me
+      IDENTITY_REDIS_HOST: redis
+      IDENTITY_REDIS_PORT: "6379"
+    ports:
+      - "18084:8084"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
         condition: service_started
 
   notification-service:
@@ -169,7 +204,7 @@ services:
     ports:
       - "19090:9090"
     depends_on:
-      incident-manager:
+      incident-service:
         condition: service_started
       api-gateway:
         condition: service_started

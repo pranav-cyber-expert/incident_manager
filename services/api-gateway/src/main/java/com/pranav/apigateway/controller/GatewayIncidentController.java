@@ -14,6 +14,23 @@ public class GatewayIncidentController {
         this.gatewayProxyService = gatewayProxyService;
     }
 
+    @PostMapping
+    public ResponseEntity<String> createIncident(@RequestBody Object request) {
+        return gatewayProxyService.createIncident(request);
+    }
+
+    @GetMapping
+    public ResponseEntity<String> listIncidents(@RequestParam(required = false) Integer page,
+                                                @RequestParam(required = false) Integer size,
+                                                @RequestParam(required = false) String sortBy) {
+        return gatewayProxyService.listIncidents(page, size, sortBy);
+    }
+
+    @GetMapping("/{caseId}")
+    public ResponseEntity<String> getIncident(@PathVariable Long caseId) {
+        return gatewayProxyService.getIncident(caseId);
+    }
+
     @GetMapping("/search")
     public ResponseEntity<String> searchIncidents(@RequestParam(required = false) String status,
                                                   @RequestParam(required = false) String severity,

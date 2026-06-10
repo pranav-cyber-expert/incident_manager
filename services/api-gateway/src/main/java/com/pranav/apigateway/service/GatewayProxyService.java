@@ -14,7 +14,8 @@ import org.springframework.web.util.UriComponentsBuilder;
 public class GatewayProxyService {
 
     private final RestClient restClient;
-    private final String incidentManagerBaseUrl;
+    private final String incidentServiceBaseUrl;
+    private final String identityBaseUrl;
     private final String reportingBaseUrl;
     private final String notificationBaseUrl;
     private final String slaBaseUrl;
@@ -22,14 +23,16 @@ public class GatewayProxyService {
     private final GatewayMetricsService gatewayMetricsService;
 
     public GatewayProxyService(RestClient restClient,
-                               @Value("${gateway.services.incident-manager-base-url}") String incidentManagerBaseUrl,
+                               @Value("${gateway.services.incident-service-base-url}") String incidentServiceBaseUrl,
+                               @Value("${gateway.services.identity-base-url}") String identityBaseUrl,
                                @Value("${gateway.services.reporting-base-url}") String reportingBaseUrl,
                                @Value("${gateway.services.notification-base-url}") String notificationBaseUrl,
                                @Value("${gateway.services.sla-base-url}") String slaBaseUrl,
                                GatewayCircuitBreaker circuitBreaker,
                                GatewayMetricsService gatewayMetricsService) {
         this.restClient = restClient;
-        this.incidentManagerBaseUrl = incidentManagerBaseUrl;
+        this.incidentServiceBaseUrl = incidentServiceBaseUrl;
+        this.identityBaseUrl = identityBaseUrl;
         this.reportingBaseUrl = reportingBaseUrl;
         this.notificationBaseUrl = notificationBaseUrl;
         this.slaBaseUrl = slaBaseUrl;
@@ -41,8 +44,43 @@ public class GatewayProxyService {
         return get("reporting-service", reportingBaseUrl + "/reporting/summary");
     }
 
+    public ResponseEntity<String> login(Object request) {
+        return post("identity-service", identityBaseUrl + "/auth/login", request);
+    }
+
+    public ResponseEntity<String> createUser(String roleName, Object request) {
+        return post("identity-service", identityBaseUrl + "/users/" + roleName, request);
+    }
+
+    public ResponseEntity<String> getRoles() {
+        return get("identity-service", identityBaseUrl + "/roles");
+    }
+
+    public ResponseEntity<String> createRole(Object request) {
+        return post("identity-service", identityBaseUrl + "/roles", request);
+    }
+
+    public ResponseEntity<String> getTeams() {
+        return get("identity-service", identityBaseUrl + "/teams");
+    }
+
+    public ResponseEntity<String> getTeam(Long id) {
+        return get("identity-service", identityBaseUrl + "/teams/" + id);
+    }
+
+    public ResponseEntity<String> createTeam(Object request) {
+        return post("identity-service", identityBaseUrl + "/teams", request);
+    }
+
     public ResponseEntity<String> getReportingOperationalMetrics() {
         return get("reporting-service", reportingBaseUrl + "/reporting/analytics/operational");
+    }
+
+    public ResponseEntity<String> getReportingTrendSeries(Integer days) {
+        String uri = UriComponentsBuilder.fromUriString(reportingBaseUrl + "/reporting/analytics/trends")
+                .queryParam("days", days == null ? 7 : days)
+                .toUriString();
+        return get("reporting-service", uri);
     }
 
     public ResponseEntity<String> getReportingHighSeverity() {
@@ -74,6 +112,14 @@ public class GatewayProxyService {
 
     public ResponseEntity<String> getReportingSeveritySummary() {
         return get("reporting-service", reportingBaseUrl + "/reporting/severity/summary");
+    }
+
+    public ResponseEntity<String> getReportingDeadLetterEvents() {
+        return get("reporting-service", reportingBaseUrl + "/reporting/dead-letter");
+    }
+
+    public ResponseEntity<String> retryReportingDeadLetterEvent(Long id) {
+        return post("reporting-service", reportingBaseUrl + "/reporting/dead-letter/" + id + "/retry", null);
     }
 
     public ResponseEntity<String> getNotifications(String status) {
@@ -140,6 +186,14 @@ public class GatewayProxyService {
         return post("sla-service", slaBaseUrl + "/sla/policies", request);
     }
 
+    public ResponseEntity<String> getSlaDeadLetterEvents() {
+        return get("sla-service", slaBaseUrl + "/sla/dead-letter");
+    }
+
+    public ResponseEntity<String> retrySlaDeadLetterEvent(Long id) {
+        return post("sla-service", slaBaseUrl + "/sla/dead-letter/" + id + "/retry", null);
+    }
+
     public ResponseEntity<String> searchIncidents(String status,
                                                   String severity,
                                                   String slaStatus,
@@ -147,7 +201,7 @@ public class GatewayProxyService {
                                                   Long assigneeId,
                                                   Boolean majorIncident,
                                                   String keyword) {
-        String uri = UriComponentsBuilder.fromUriString(incidentManagerBaseUrl + "/cases/search")
+        String uri = UriComponentsBuilder.fromUriString(incidentServiceBaseUrl + "/cases/search")
                 .queryParamIfPresent("status", optional(status))
                 .queryParamIfPresent("severity", optional(severity))
                 .queryParamIfPresent("slaStatus", optional(slaStatus))
@@ -156,7 +210,24 @@ public class GatewayProxyService {
                 .queryParamIfPresent("majorIncident", optional(majorIncident))
                 .queryParamIfPresent("keyword", optional(keyword))
                 .toUriString();
-        return get("incident-manager", uri);
+        return get("incident-service", uri);
+    }
+
+    public ResponseEntity<String> createIncident(Object request) {
+        return post("incident-service", incidentServiceBaseUrl + "/cases", request);
+    }
+
+    public ResponseEntity<String> getIncident(Long caseId) {
+        return get("incident-service", incidentServiceBaseUrl + "/cases/" + caseId);
+    }
+
+    public ResponseEntity<String> listIncidents(Integer page, Integer size, String sortBy) {
+        String uri = UriComponentsBuilder.fromUriString(incidentServiceBaseUrl + "/cases")
+                .queryParam("page", page == null ? 0 : page)
+                .queryParam("size", size == null ? 20 : size)
+                .queryParam("sortBy", sortBy == null || sortBy.isBlank() ? "id" : sortBy)
+                .toUriString();
+        return get("incident-service", uri);
     }
 
     private ResponseEntity<String> get(String downstreamName, String uri) {
