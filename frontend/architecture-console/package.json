@@ -1,0 +1,33 @@
+{
+  "name": "architecture-console",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Architecture console for the Asynchronous Incident Management System.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [
+    "ims",
+    "architecture-console",
+    "architecture",
+    "react-flow"
+  ],
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@xyflow/react": "^12.10.2",
+    "lenis": "^1.3.23",
+    "react": "^19.2.5",
+    "react-dom": "^19.2.5"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.3",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.1",
+    "typescript": "^6.0.3",
+    "vite": "^8.0.9"
+  }
+}
