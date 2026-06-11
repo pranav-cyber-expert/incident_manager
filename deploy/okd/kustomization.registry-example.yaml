@@ -1,0 +1,26 @@
+resources:
+  - ../k8s/base
+  - route-api-gateway.yaml
+
+patches:
+  - path: remove-ingress.yaml
+
+images:
+  - name: incidentmanager-api-gateway
+    newName: image-registry.openshift-image-registry.svc:5000/ims/api-gateway
+    newTag: latest
+  - name: incidentmanager-incident-service
+    newName: image-registry.openshift-image-registry.svc:5000/ims/incident-service
+    newTag: latest
+  - name: incidentmanager-identity-service
+    newName: image-registry.openshift-image-registry.svc:5000/ims/identity-service
+    newTag: latest
+  - name: incidentmanager-notification-service
+    newName: image-registry.openshift-image-registry.svc:5000/ims/notification-service
+    newTag: latest
+  - name: incidentmanager-reporting-service
+    newName: image-registry.openshift-image-registry.svc:5000/ims/reporting-service
+    newTag: latest
+  - name: incidentmanager-sla-service
+    newName: image-registry.openshift-image-registry.svc:5000/ims/sla-service
+    newTag: latest

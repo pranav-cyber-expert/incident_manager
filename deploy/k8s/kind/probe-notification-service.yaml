@@ -1,0 +1,16 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-service
+  namespace: ims
+spec:
+  template:
+    spec:
+      containers:
+        - name: notification-service
+          readinessProbe:
+            initialDelaySeconds: 60
+            periodSeconds: 10
+          livenessProbe:
+            initialDelaySeconds: 180
+            periodSeconds: 15

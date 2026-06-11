@@ -1,0 +1,13 @@
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: ims-api-gateway
+  namespace: ims
+spec:
+  to:
+    kind: Service
+    name: api-gateway
+  port:
+    targetPort: 8090
+  tls:
+    termination: edge

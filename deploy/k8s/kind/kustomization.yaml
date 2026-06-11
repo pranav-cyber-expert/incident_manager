@@ -1,0 +1,19 @@
+resources:
+  - ../base
+
+patches:
+  - path: scale-api-gateway.yaml
+  - path: scale-identity-service.yaml
+  - path: scale-incident-service.yaml
+  - path: scale-notification-service.yaml
+  - path: scale-reporting-service.yaml
+  - path: scale-sla-service.yaml
+  - path: probe-api-gateway.yaml
+  - path: probe-identity-service.yaml
+  - path: probe-incident-service.yaml
+  - path: probe-notification-service.yaml
+  - path: probe-reporting-service.yaml
+  - path: probe-sla-service.yaml
+  - path: kafka-single-node.yaml
+  - path: remove-hpa-api-gateway.yaml
+  - path: remove-hpa-reporting-service.yaml

@@ -1,0 +1,6 @@
+resources:
+  - ../k8s/base
+  - route-api-gateway.yaml
+
+patches:
+  - path: remove-ingress.yaml

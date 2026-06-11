@@ -1,0 +1,18 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity-service
+  namespace: ims
+spec:
+  strategy:
+    type: Recreate
+  template:
+    spec:
+      containers:
+        - name: identity-service
+          readinessProbe:
+            initialDelaySeconds: 90
+            periodSeconds: 10
+          livenessProbe:
+            initialDelaySeconds: 240
+            periodSeconds: 15

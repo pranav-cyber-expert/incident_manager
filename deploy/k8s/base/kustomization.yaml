@@ -1,0 +1,19 @@
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - secret.yaml
+  - postgres-init-configmap.yaml
+  - postgres-deployment.yaml
+  - redis-deployment.yaml
+  - kafka-deployment.yaml
+  - kafka-topics-job.yaml
+  - incident-service.yaml
+  - identity-service.yaml
+  - notification-service.yaml
+  - reporting-service.yaml
+  - sla-service.yaml
+  - api-gateway.yaml
+  - ingress.yaml
+  - networkpolicy.yaml
+  - hpa-api-gateway.yaml
+  - hpa-reporting-service.yaml

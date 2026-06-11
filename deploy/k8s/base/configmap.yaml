@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ims-platform-config
+  namespace: ims
+data:
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  INCIDENT_EVENTS_TOPIC: incident-events
+  SLA_EVENTS_TOPIC: sla-events
+  INCIDENT_SERVICE_BASE_URL: http://incident-service:8080
+  IDENTITY_SERVICE_BASE_URL: http://identity-service:8084
+  NOTIFICATION_SERVICE_BASE_URL: http://notification-service:8081
+  REPORTING_SERVICE_BASE_URL: http://reporting-service:8082
+  SLA_SERVICE_BASE_URL: http://sla-service:8083
+  IDENTITY_REDIS_HOST: redis
+  SLA_REDIS_HOST: redis
+  IDENTITY_REDIS_PORT: "6379"
+  SLA_REDIS_PORT: "6379"
+  GATEWAY_CONNECT_TIMEOUT_MS: "2000"
+  GATEWAY_READ_TIMEOUT_MS: "5000"
+  GATEWAY_RATE_LIMIT_ENABLED: "true"
+  GATEWAY_RATE_LIMIT_REQUESTS_PER_MINUTE: "120"
+  GATEWAY_CIRCUIT_BREAKER_FAILURE_THRESHOLD: "3"
+  GATEWAY_CIRCUIT_BREAKER_OPEN_DURATION_MS: "30000"
+  INTERNAL_SERVICE_TOKEN: ims-local-internal-token-change-me

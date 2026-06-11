@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init-sql
+  namespace: ims
+data:
+  init-multiple-databases.sql: |
+    create database notification_db;
+    create database reporting_db;
+    create database sla_db;
+    create database identity_db;
